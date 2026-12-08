@@ -1,0 +1,24 @@
+description: Ultralytics YOLO11n model trained on /home/nikolaieva/ML/KSE_ML_for_bioinformatics/practicals/week7/homework/yolo_full_work/ultralytics/full_dataset/colonies.yaml
+author: Ultralytics
+date: '2026-12-08T10:46:49.199209+00:00'
+version: 8.4.182
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+head: Detect
+batch: 1
+imgsz:
+- 224
+- 224
+names:
+  0: colony
+args:
+  data: null
+  batch: 1
+  fraction: 1.0
+  quantize: null
+  nms: false
+  opset: null
+channels: 3
+end2end: false

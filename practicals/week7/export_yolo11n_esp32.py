@@ -52,6 +52,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fraction", type=float, default=1.0)
     parser.add_argument("--representative-limit", type=int, default=128)
     parser.add_argument(
+        "--calibration-split",
+        choices=("train", "val"),
+        default="train",
+        help="Dataset split used only for representative INT8 calibration.",
+    )
+    parser.add_argument(
         "--mode",
         choices=("both", "fp16", "int8"),
         default="both",
@@ -113,9 +119,13 @@ def make_local_calibration_yaml(source_yaml: Path, output_dir: Path) -> tuple[Pa
     return local_yaml, config
 
 
-def calibration_images(config: dict, yaml_path: Path, fraction: float, limit: int) -> list[Path]:
+def calibration_images(
+    config: dict, yaml_path: Path, fraction: float, limit: int, split_name: str
+) -> list[Path]:
     root = Path(config.get("path", yaml_path.parent)).expanduser().resolve()
-    split = config.get("val", config.get("train"))
+    split = config.get(split_name)
+    if split is None:
+        raise ValueError(f"Dataset YAML does not define the {split_name!r} split.")
     split_path = Path(split)
     if not split_path.is_absolute():
         split_path = root / split_path
@@ -177,6 +187,7 @@ def split_detection_saved_model(saved_model_dir: Path, output_dir: Path) -> Path
     class SplitDetectionModule(tf.Module):
         def __init__(self) -> None:
             super().__init__()
+            self._loaded = loaded
             self._signature = signature
 
         @tf.function(input_signature=[input_spec])
@@ -321,6 +332,7 @@ def export_one(model: YOLO, saved_model_dir: Path, mode: str, args: argparse.Nam
     metadata = {
         "source_checkpoint": str(args.model),
         "calibration_images": len(image_paths),
+        "calibration_split": args.calibration_split,
         "imgsz": args.imgsz,
         "conversion": mode,
         "output_layout": "split_boxes_scores" if split_output else "single_combined_tensor",
@@ -361,7 +373,10 @@ def main() -> None:
 
     output_dir.mkdir(parents=True, exist_ok=True)
     local_yaml, config = make_local_calibration_yaml(data_path, output_dir)
-    image_paths = calibration_images(config, local_yaml, args.fraction, args.representative_limit)
+    image_paths = calibration_images(
+        config, local_yaml, args.fraction, args.representative_limit, args.calibration_split
+    )
+    print(f"Calibration split: {args.calibration_split}")
     print(f"Model: {model_path}")
     print(f"Calibration images: {len(image_paths)}")
     print(f"Output directory: {output_dir}")
